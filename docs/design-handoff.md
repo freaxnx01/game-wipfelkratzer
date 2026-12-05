@@ -64,7 +64,7 @@ Wrapping flex row, gap 10px:
 | **Nacht / Tag** | Toggles day/night over a 1.2 s tween |
 | **Wände weg / Wände hin** | Cutaway mode — hides all front walls, book-style cross-section |
 | **Foto** | Screenshot of the current 3D view → gallery (white flash + shutter SFX) |
-| **Musik aus / Musik an** | Mutes the generative music (SFX stay on) |
+| **Musik aus / Musik an** | Fades the music out/in (SFX stay on) |
 
 ### 5. Extras popover (`#extras-menu`, above the toolbar)
 Vertical panel, 260px: **Brücke bauen**, **Garten & Spielplatz**, **Bewohner-Schild**, **Tier-Übersicht**, **Fotogalerie**, **Dachparty feiern!** (hidden until 10 floors + top tenant present), **Neu anfangen** (danger; requires a second click within 4 s, label changes to "Wirklich alles löschen?").
@@ -127,14 +127,14 @@ Every floor above the ground has an arched **apartment door** at the rightmost w
 1.2 s tween over `nightK ∈ [0,1]`, lerping sky, fog, hemisphere colors, and light intensities (`hemi 1.05 → 0.43`, `dir 1.15 → 0.15`). Stars (260 points) and the moon fade in. Windows of **occupied** floors switch to emissive `#ffc257`.
 
 ### Party (10 floors + top tenant)
-Forces night, shows 7 glowing lanterns along the roof railing, spawns one dancing animal per tenant animal on the roof (bobbing at `|sin(t·4.5 + phase)|·0.22`, spinning), switches the music to a faster "party" track, and flies the camera to the roof.
+Forces night, shows 7 glowing lanterns along the roof railing, spawns one dancing animal per tenant animal on the roof (bobbing at `|sin(t·4.5 + phase)|·0.22`, spinning), switches the music to the party song (`party-froggy-polka`), and flies the camera to the roof.
 
 ### Persistence
 Full state (`floors, rooms, nuts, bridge, garden, night, cutaway, fulfilled`) is debounced-saved (300 ms) to `localStorage` under `wipfelkratzer-v1` and restored on load. Legacy entries without `x/z` coordinates are migrated from the old cell index on load.
 
-### Audio (WebAudio, fully synthesized — no audio files)
-- Master gain .55 → lowpass 5.2 kHz → destination.
-- A scheduler ticks every 140 ms and schedules notes 0.5 s ahead. Two "songs": `day` (triangle wave, 0.42 s beat, pentatonic-ish melody + bass) and `party` (square wave, 0.21 s beat).
+### Audio (WebAudio; music from `music/`, SFX synthesized)
+- SFX: master gain .55 → lowpass 5.2 kHz → destination.
+- Music (#133): songs by freaxnx01, made with Suno, in `music/` (MP3 96 kbit/s, −16 LUFS). Each song is an `<audio>` element created on first use (`preload='none'`), routed through `createMediaElementSource` → per-song gain → `musGain` (.11, bypasses the lowpass) → destination. Day plays the playlist `tag-titelmelodie` → `tag-forest-adventure` → `tag-busy-beaver` → `tag-forest-adventure-2` → again; night loops `nacht-starry-night`; the roof party loops `party-froggy-polka` (party beats night beats day). Changes crossfade over 1.2 s; a faded-out song pauses and later resumes where it stopped. A song that fails to load stays silent (console warning only).
 - SFX: `pop` (rising sine 320→680 Hz), `knock` (88 Hz triangle + filtered noise burst), `chime` (880/1108/1318/1760 Hz arpeggio), `splash` (noise, 2.8 kHz → 260 Hz), `whoosh` (noise, rising), `shutter` (two short high noise bursts 70 ms apart).
 
 ### Responsive
@@ -236,7 +236,7 @@ Each species is `{ color, bellyColor, ear: round|small|tuft|none, tail: thin|bus
 - All wallpaper and flooring patterns are drawn procedurally on 128² canvases (`WALLS` / `FLOORS` in `models.js`, each with a `draw(ctx)` function).
 - Photos are canvas-downsampled JPEG data URLs in `localStorage`.
 - The sign texture is drawn on a `<canvas>` (redrawn once `document.fonts.ready` resolves so the webfont is applied).
-- All audio is synthesized with WebAudio oscillators and generated noise buffers.
+- All sound effects are synthesized with WebAudio oscillators and generated noise buffers; only the music comes from files (`music/*.mp3`).
 
 External dependencies: **three.js 0.184.0** (ESM via importmap with SRI hashes) + OrbitControls, and the **Baloo 2** Google Font. Nothing else.
 

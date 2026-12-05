@@ -25,14 +25,15 @@ Der Spielstand wird automatisch im `localStorage` gespeichert.
 
 Buildless: statisches HTML + ES-Module, keine Abhängigkeiten ausser
 [three.js](https://threejs.org) r184 (via Importmap von unpkg, mit SRI-Hashes).
-Kein Build-Schritt, kein Backend, keine Asset-Dateien — alle Modelle sind aus
-Primitiven gebaut (`js/models.js`), Musik und Sounds sind mit der Web Audio API
-synthetisiert.
+Kein Build-Schritt, kein Backend — alle Modelle sind aus Primitiven gebaut
+(`js/models.js`), die Geräusche sind mit der Web Audio API synthetisiert. Die
+einzigen Asset-Dateien sind die Lieder in `music/`.
 
 ```
 index.html      Seite, UI-Panels, Importmap
 js/models.js    Geometrie: Möbel, Tiere, Bäume, Willi, Brücke, Garten
 js/game.js      Spiellogik, Szene, Kamera, Audio, Persistenz
+music/          Hintergrundmusik (MP3, lädt erst bei Bedarf)
 ```
 
 Lokal starten (ES-Module brauchen einen Server, `file://` genügt nicht):
@@ -47,6 +48,13 @@ python3 -m http.server 8000   # → http://localhost:8000/
   Design-Spezifikation (Szene, Farben, Interaktionen, Audio)
 - [`TODO.md`](TODO.md) — Ideen und offene Punkte
 - [`CHANGELOG.md`](CHANGELOG.md)
+
+## Musik
+
+Die Lieder in `music/` sind von freaxnx01, made with [Suno](https://suno.com):
+tagsüber die Titelmelodie «Willi baut», «Forest Adventure», «Busy Beaver
+Building» und «Forest Adventure 2» im Wechsel, nachts «Starry Night in the
+Forest», bei der Dachparty «Froggy Polka Party».
 
 ## Lizenz
 

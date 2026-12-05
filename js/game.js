@@ -2458,7 +2458,7 @@ function startParty() {
       const ang = n * 1.1, r = 0.6 + (n % 3) * 0.45;
       a.position.set(Math.cos(ang) * r, 0.18, Math.sin(ang) * r * 0.6);
       a.rotation.y = Math.random() * 6; roofG.add(a); dancers.push({ g: a, ph: n }); n++; }); }
-  switchSong('party'); sfx.chime(true);
+  spieleMusik(); sfx.chime(true);
   moveCam(new THREE.Vector3(6, topY() + 4, 9), new THREE.Vector3(0, topY() + 0.8, 0), 1.2);
   toast('Froschkonzert und grosse Party auf dem Dach!');
 }
@@ -2466,7 +2466,7 @@ function endParty() {
   party = false; $('btn-party').textContent = 'Dachparty feiern!';
   partyG.visible = false;
   dancers.forEach(d => roofG.remove(d.g)); dancers.length = 0;
-  switchSong('day');
+  spieleMusik();
 }
 
 /* Tag/Nacht */
@@ -2497,6 +2497,7 @@ function setNight(on) {
   state.night = on; save();
   const from = nightK, to = on ? 1 : 0;
   tween(1.2, q => applyNight(from + (to - from) * q));
+  spieleMusik();
 }
 $('btn-night').onclick = () => { if (party && state.night) { toast('Bei der Party bleibt es Nacht!'); return; } setNight(!state.night); };
 
@@ -2556,26 +2557,55 @@ $('btn-cutaway').onclick = () => {
 };
 
 /* ---------- Audio ---------- */
-let AC = null, master, musGain, musicOn = true, seqPos = 0, nextNote = 0;
-let curSong = 'day';
+let AC = null, master, musGain, musicOn = true;
 const midi2f = m => 440 * Math.pow(2, (m - 69) / 12);
-const SONGS = {
-  day: { beat: 0.42, type: 'triangle', g: 0.09,
-    mel: [67, 0, 71, 74, 0, 71, 79, 0, 76, 74, 0, 71, 67, 0, 64, 62, 0, 64, 67, 0, 71, 74, 0, 79],
-    bass: [43, 0, 0, 48, 0, 0, 50, 0, 0, 43, 0, 0] },
-  party: { beat: 0.21, type: 'square', g: 0.045,
-    mel: [67, 69, 71, 0, 74, 71, 69, 67, 64, 67, 69, 0, 71, 69, 67, 64, 62, 64, 67, 0, 71, 74, 71, 67],
-    bass: [38, 45, 38, 45, 43, 50, 43, 50] },
-};
+/* Musik (#133): eigene Lieder, mit Suno erzeugt, statt des alten Sequencers.
+   Jedes Lied ist ein <audio>, das erst beim ersten Gebrauch lädt und über
+   eine eigene Gain-Stufe in musGain läuft — so lässt sich überblenden. */
+const TAG_LIEDER = ['tag-titelmelodie', 'tag-forest-adventure', 'tag-busy-beaver', 'tag-forest-adventure-2'];
+const NACHT_LIED = 'nacht-starry-night', PARTY_LIED = 'party-froggy-polka';
+const XFADE = 1.2;
+const lieder = {};
+let tagPos = 0, aktLied = null;
+/* Welches Lied gerade dran ist: Party vor Nacht vor Tag. */
+const stimmungsLied = () => party ? PARTY_LIED : state.night ? NACHT_LIED : TAG_LIEDER[tagPos];
 function initAudio() {
   if (AC) return;
   AC = new (window.AudioContext || window.webkitAudioContext)();
   const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5200;
   master = AC.createGain(); master.gain.value = 0.55; master.connect(lp); lp.connect(AC.destination);
-  musGain = AC.createGain(); musGain.gain.value = 0.4; musGain.connect(master);
-  nextNote = AC.currentTime + 0.2;
-  setInterval(() => { if (!AC) return;
-    while (nextNote < AC.currentTime + 0.5) { schedBeat(seqPos, nextNote); seqPos++; nextNote += SONGS[curSong].beat; } }, 140);
+  /* Die Lieder umgehen den Tiefpass (der zähmt nur die synthetischen Töne)
+     und liegen deutlich unter den Geräuschen. */
+  musGain = AC.createGain(); musGain.gain.value = 0.11; musGain.connect(AC.destination);
+  spieleMusik();
+}
+function lied(name) {
+  if (lieder[name]) return lieder[name];
+  const el = new Audio(); el.preload = 'none'; el.loop = !TAG_LIEDER.includes(name);
+  el.src = `music/${name}.mp3`;
+  const gn = AC.createGain(); gn.gain.value = 0;
+  AC.createMediaElementSource(el).connect(gn); gn.connect(musGain);
+  /* Offline oder kaputt: keine Meldung fürs Kind, einfach keine Musik. */
+  el.addEventListener('error', () => console.warn('Musik lädt nicht:', name));
+  el.addEventListener('ended', () => { if (aktLied !== name) return;
+    tagPos = (tagPos + 1) % TAG_LIEDER.length; aktLied = null; spieleMusik(); });
+  return lieder[name] = { el, gn, stop: 0 };
+}
+function blende(l, ziel) {
+  const t = AC.currentTime, g = l.gn.gain;
+  g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(ziel, t + XFADE);
+}
+/* Blendet zum Lied, das zu Party/Nacht/Tag passt — oder aus, wenn die Musik
+   aus ist. Ein ausgeblendetes Lied pausiert und spielt später dort weiter. */
+function spieleMusik() {
+  if (!AC) return;
+  const name = musicOn ? stimmungsLied() : null;
+  if (name === aktLied) return;
+  if (aktLied) { const alt = lieder[aktLied]; blende(alt, 0);
+    clearTimeout(alt.stop); alt.stop = setTimeout(() => alt.el.pause(), XFADE * 1000 + 50); }
+  aktLied = name; if (!name) return;
+  const l = lied(name); clearTimeout(l.stop); blende(l, 1);
+  l.el.play().catch(e => console.warn('Musik startet nicht:', name, e.message));
 }
 function tone(f, t, dur, type = 'sine', g = 0.12, dest) {
   if (!AC) return; const o = AC.createOscillator(), gn = AC.createGain();
@@ -2603,14 +2633,6 @@ function bubble(t, f0, f1, dur = 0.09, g = 0.07) {
   const o = tone(f0, t, dur, 'sine', g);
   if (o) o.frequency.exponentialRampToValueAtTime(f1, t + dur * 0.9);
 }
-function schedBeat(i, t) {
-  const s = SONGS[curSong];
-  const m = s.mel[i % s.mel.length];
-  if (m && musicOn) tone(midi2f(m), t, s.beat * 1.9, s.type, s.g, musGain);
-  if (curSong === 'day') { if (i % 3 === 0 && musicOn) tone(midi2f(s.bass[(i / 3 | 0) % s.bass.length] || 43), t, 0.55, 'sine', 0.1, musGain); }
-  else if (musicOn) tone(midi2f(s.bass[i % s.bass.length]), t, 0.18, 'triangle', 0.09, musGain);
-}
-function switchSong(name) { curSong = name; }
 const sfx = {
   pop() { if (!AC) return; const t = AC.currentTime; const o = tone(320, t, 0.14, 'sine', 0.18); if (o) o.frequency.exponentialRampToValueAtTime(680, t + 0.1); },
   knock() { if (!AC) return; const t = AC.currentTime; tone(88, t, 0.13, 'triangle', 0.3); noiseBurst(t, 0.06, 2400, 500, 0.12); },
@@ -2692,7 +2714,7 @@ const sfx = {
     [[0, 0.09], [0.16, 0.07], [0.34, 0.05]].forEach(([d, g]) =>
       noiseBurst(t + d, 0.14, 5200, 2600, g)); },
 };
-$('btn-music').onclick = () => { musicOn = !musicOn; $('btn-music').textContent = tr(musicOn ? 'toolbar.musicOff' : 'toolbar.musicOn'); };
+$('btn-music').onclick = () => { musicOn = !musicOn; $('btn-music').textContent = tr(musicOn ? 'toolbar.musicOff' : 'toolbar.musicOn'); spieleMusik(); };
 
 function tenantTalk(i) {
   const t = tenantOf(i);
@@ -3569,6 +3591,10 @@ window.wipfelkratzer = { THREE, state, floorGroups, roofG, roofStairG, roofGapG,
   GARDEN: { pos: GARDEN_POS, w: GARDEN_W, d: GARDEN_D }, riverZ, river, placeItemMesh, clampEntry, removeItem,
   STRETCH_STEPS, applyEntryScale, modellMass, raumGrenzen, dehnungOf, dehneSchritt, kannDehnen,
   MAT, SEASONS, LEAVES, setSeason, setNight, ground,
+  /* Musik (#133): welches Lied läuft, und der Zustand jedes geladenen Lieds. */
+  musik: () => ({ akt: aktLied, an: musicOn, ctx: AC && AC.state, lieder: Object.fromEntries(Object.entries(lieder).map(([k, l]) =>
+    [k, { paused: l.el.paused, t: l.el.currentTime, gain: l.gn.gain.value }])) }),
+  musikEl: name => lieder[name] && lieder[name].el,
   riverMats: { sand: riverSandMat, water: riverWaterMat, foam: riverFoamMat },
   leafColors: () => LEAVES.map(e => e.mat.color.getHexString()),
   /* Laufende Überblendungen. Ein Test kann so abwarten, bis ein Wechsel fertig
