@@ -52,7 +52,13 @@ def musik(page):
 
 
 def laeuft(page, name, sek=1.5):
-    """Spielt das Lied wirklich? Nicht pausiert und currentTime wächst."""
+    """Spielt das Lied wirklich? Nicht pausiert und currentTime wächst.
+    Wartet zuerst bis zu 8 s, bis das Lied überhaupt angelaufen ist (Laden)."""
+    try:
+        page.wait_for_function("n => { const l = window.wipfelkratzer.musik().lieder[n]; return l && l.t > 0; }",
+                               arg=name, timeout=8000)
+    except Exception:
+        pass
     a = musik(page)["lieder"].get(name)
     page.wait_for_timeout(int(sek * 1000))
     b = musik(page)["lieder"].get(name)
@@ -70,7 +76,13 @@ def run(shot):
             page = browser.new_page(viewport={"width": 1280, "height": 720})
             errors, requests = [], []
             page.on("pageerror", lambda e: errors.append(str(e)))
-            page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+            page.on("console", lambda m: errors.append(m.text) if m.type == "error"
+                    and "Failed to load resource" not in m.text else None)
+            # Fremde Server (Analytics, Fonts) sind hier egal, nur eigene Dateien zählen.
+            page.on("response", lambda r: errors.append(f"{r.status} {r.url}")
+                    if r.status >= 400 and r.url.startswith(URL) else None)
+            page.on("response", lambda r: print(f"  (extern {r.status} {r.url})")
+                    if r.status >= 400 and not r.url.startswith(URL) else None)
             page.on("request", lambda r: requests.append(r.url) if "/music/" in r.url else None)
             # Zählt erzeugte Oszillatoren — daran sieht man, dass Geräusche spielen.
             page.add_init_script(
@@ -123,7 +135,9 @@ def run(shot):
             check(ok and st["t"] > tag_t, f"{TAG1} spielt ab {tag_t:.1f}s weiter ({st})")
 
             print("[Playlist]")
-            page.evaluate(f"() => {{ const e = window.wipfelkratzer.musikEl('{TAG1}'); e.currentTime = e.duration - 0.5; }}")
+            # http.server kann keine Range-Anfragen, Spulen ans Ende geht hier also
+            # nicht — das Ende wird nachgestellt: anhalten, dann 'ended' auslösen.
+            page.evaluate(f"() => {{ const e = window.wipfelkratzer.musikEl('{TAG1}'); e.pause(); e.dispatchEvent(new Event('ended')); }}")
             page.wait_for_timeout(2500)
             check(musik(page)["akt"] == TAG2, f"nach dem Ende von {TAG1}: {TAG2} (ist {musik(page)['akt']})")
             ok, st = laeuft(page, TAG2)
