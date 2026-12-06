@@ -65,6 +65,11 @@ def laeuft(page, name, sek=1.5):
     return bool(a and b and not b["paused"] and b["t"] > a["t"]), b
 
 
+def hinweis_sichtbar(page):
+    return page.evaluate("() => { const h = document.getElementById('musik-hinweis');"
+                         " return !!h && !h.classList.contains('hidden'); }")
+
+
 def intro_weg(page):
     return page.evaluate("() => document.getElementById('intro').classList.contains('hidden')")
 
@@ -83,9 +88,11 @@ def gesperrt(p):
     page.goto(URL, wait_until="networkidle")
     page.wait_for_function("() => !!window.wipfelkratzer")
     check(musik(page)["akt"] is None, "vor dem ersten Tippen läuft nichts")
+    check(hinweis_sichtbar(page), "Hinweis «Tippen für Musik» ist sichtbar")
     page.click("#intro h1")
     ok, st = laeuft(page, TAG1)
     check(ok, f"Tippen aufs Startbild startet {TAG1} ({st})")
+    check(not hinweis_sichtbar(page), "Hinweis verschwindet, sobald die Musik läuft")
     check(not intro_weg(page), "Startbild bleibt dabei offen")
     check(not errors, f"keine Seitenfehler ({errors})")
     browser.close()
@@ -123,6 +130,7 @@ def run(shot):
             check(not intro_weg(page), "Startbild ist offen")
             ok, st = laeuft(page, TAG1)
             check(ok, f"{TAG1} spielt schon auf dem Startbild, ohne Klick ({st})")
+            check(not hinweis_sichtbar(page), "mit Autoplay kein Musik-Hinweis")
             page.click("#btn-start")
             page.wait_for_timeout(1500)
             check(musik(page)["akt"] == TAG1, f"nach dem Klick läuft weiter {TAG1}")
