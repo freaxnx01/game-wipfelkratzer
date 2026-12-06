@@ -146,6 +146,7 @@ export const EN = {
   'intro.tower50': 'Giant tower — 50 storeys',
   'intro.start': "Let's go!",
   'intro.myTowers': 'My towers',
+  'intro.musicHint': '🔊 Tap for music',
 
   'season.fruehling': 'Spring',
   'season.sommer': 'Summer',

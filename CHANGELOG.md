@@ -17,6 +17,8 @@ All notable changes to this project are documented here, following
   die «Froggy Polka Party». Zwischen den Liedern wird sanft übergeblendet (#133)
 - Die Musik spielt schon auf dem Startbild: gleich beim Laden, wo der Browser es
   erlaubt, sonst beim ersten Tippen irgendwo, nicht erst nach «Los geht's!»
+- Blockiert der Browser die Musik noch, zeigt das Startbild ein pulsierendes
+  «🔊 Tippen für Musik»; es verschwindet, sobald die Musik läuft
 - The jump to **Splashdown** goes straight to its new address **splashdown.freax.games**.
 
 ## [0.14.0] - 2026-09-29

@@ -2577,6 +2577,7 @@ function initAudio() {
   /* Die Lieder umgehen den Tiefpass (der zähmt nur die synthetischen Töne)
      und liegen deutlich unter den Geräuschen. */
   musGain = AC.createGain(); musGain.gain.value = 0.11; musGain.connect(AC.destination);
+  if (AC.state !== 'running') $('musik-hinweis').classList.remove('hidden');
   spieleMusik();
 }
 /* Die Musik soll schon auf dem Startbild spielen. Wo der Browser es erlaubt,
@@ -2615,8 +2616,10 @@ function spieleMusik() {
   const l = lied(name); clearTimeout(l.stop); blende(l, 1);
   /* Vom Browser blockiert (noch kein Tippen): vergessen, damit
      entsperreAudio es beim ersten Tippen nochmals versucht. */
-  l.el.play().catch(e => { if (aktLied === name) aktLied = null;
-    if (e.name !== 'NotAllowedError') console.warn('Musik startet nicht:', name, e.message); });
+  l.el.play().then(() => $('musik-hinweis').classList.add('hidden'), e => {
+    if (aktLied === name) aktLied = null;
+    if (e.name === 'NotAllowedError') $('musik-hinweis').classList.remove('hidden');
+    else console.warn('Musik startet nicht:', name, e.message); });
 }
 function tone(f, t, dur, type = 'sine', g = 0.12, dest) {
   if (!AC) return; const o = AC.createOscillator(), gn = AC.createGain();

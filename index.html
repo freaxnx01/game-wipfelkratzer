@@ -313,6 +313,11 @@
   #intro h1 { margin: 0 0 6px; font-size: 30px; color: var(--wood); }
   #intro p { margin: 6px 0; font-size: 16px; line-height: 1.4; }
   #intro button { margin-top: 14px; font-size: 20px; padding: 8px 32px; }
+  /* Hinweis, solange der Browser die Musik noch blockiert. */
+  #intro #musik-hinweis { margin: 2px 0 8px; font-size: 15px; padding: 4px 14px; border-radius: 999px;
+    animation: musik-puls 1.6s ease-in-out infinite; }
+  @keyframes musik-puls { 50% { transform: scale(1.06); opacity: .75; } }
+  @media (prefers-reduced-motion: reduce) { #intro #musik-hinweis { animation: none; } }
   #tower-pick { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
   #tower-pick button { margin-top: 0; font-size: 16px; padding: 6px 16px; }
   .hidden { display: none !important; }
@@ -525,6 +530,7 @@
 <div id="intro">
   <div class="panel">
     <h1 data-i18n="app.title">Willi baut den Wipfelkratzer</h1>
+    <button id="musik-hinweis" class="hidden" data-i18n="intro.musicHint">🔊 Tippen für Musik</button>
     <p data-i18n="intro.p1">Hilf Willi Biber, den Wipfelkratzer zu bauen — Stock für Stock, bis ganz oben!</p>
     <p data-i18n="intro.p2">Tippe auf ein Stockwerk, um die Wohnung einzurichten. Wenn eine Wohnung schön ist, ziehen Tiere ein — und die haben Wünsche!</p>
     <p style="font-size:14px; opacity:.8;" data-i18n="intro.tip">Tipp: Möbel antippen, dann mit den Pfeiltasten schieben und mit Bild&uarr;/Bild&darr; drehen. Der Pool wartet im Katalog unter «Dach».</p>
