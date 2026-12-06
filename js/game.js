@@ -2579,6 +2579,13 @@ function initAudio() {
   musGain = AC.createGain(); musGain.gain.value = 0.11; musGain.connect(AC.destination);
   spieleMusik();
 }
+/* Die Musik soll schon auf dem Startbild spielen. Wo der Browser es erlaubt,
+   läuft sie gleich beim Laden; sonst startet sie beim ersten Tippen oder
+   Tastendruck irgendwo — ein Klick auf «Los geht's!» ist nicht nötig. */
+function entsperreAudio() {
+  initAudio();
+  AC.resume().then(spieleMusik);
+}
 function lied(name) {
   if (lieder[name]) return lieder[name];
   const el = new Audio(); el.preload = 'none'; el.loop = !TAG_LIEDER.includes(name);
@@ -2598,14 +2605,18 @@ function blende(l, ziel) {
 /* Blendet zum Lied, das zu Party/Nacht/Tag passt — oder aus, wenn die Musik
    aus ist. Ein ausgeblendetes Lied pausiert und spielt später dort weiter. */
 function spieleMusik() {
-  if (!AC) return;
+  /* Ein gesperrter AudioContext spielt nichts — erst nach dem Entsperren starten. */
+  if (!AC || AC.state !== 'running') return;
   const name = musicOn ? stimmungsLied() : null;
   if (name === aktLied) return;
   if (aktLied) { const alt = lieder[aktLied]; blende(alt, 0);
     clearTimeout(alt.stop); alt.stop = setTimeout(() => alt.el.pause(), XFADE * 1000 + 50); }
   aktLied = name; if (!name) return;
   const l = lied(name); clearTimeout(l.stop); blende(l, 1);
-  l.el.play().catch(e => console.warn('Musik startet nicht:', name, e.message));
+  /* Vom Browser blockiert (noch kein Tippen): vergessen, damit
+     entsperreAudio es beim ersten Tippen nochmals versucht. */
+  l.el.play().catch(e => { if (aktLied === name) aktLied = null;
+    if (e.name !== 'NotAllowedError') console.warn('Musik startet nicht:', name, e.message); });
 }
 function tone(f, t, dur, type = 'sine', g = 0.12, dest) {
   if (!AC) return; const o = AC.createOscillator(), gn = AC.createGain();
@@ -3523,13 +3534,15 @@ $('stand-grid').addEventListener('click', ev => {
   }, 4000);
 });
 
-$('btn-start').onclick = () => { initAudio(); $('intro').classList.add('hidden'); };
+initAudio();
+['pointerup', 'keydown'].forEach(typ => window.addEventListener(typ, entsperreAudio, { once: true, capture: true }));
+$('btn-start').onclick = () => { $('intro').classList.add('hidden'); };
 /* Die Turmhöhe steckt in jedem Mass der Szene, die beim Laden des Moduls
    schon steht. Deshalb wird die Wahl geschrieben und die Seite neu geladen,
    statt die Szene zur Laufzeit umzubauen (#47). */
 if (!hasSave) $('tower-pick').classList.remove('hidden');
 TOWER_CHOICES.forEach(n => { $(`pick-${n}`).onclick = () => {
-  if (n === MAXF) { initAudio(); $('intro').classList.add('hidden'); return; }
+  if (n === MAXF) { $('intro').classList.add('hidden'); return; }
   state.maxFloors = n;
   try { localStorage.setItem(STAND.standKey, JSON.stringify(state)); } catch (e) {}
   location.reload();

@@ -65,6 +65,32 @@ def laeuft(page, name, sek=1.5):
     return bool(a and b and not b["paused"] and b["t"] > a["t"]), b
 
 
+def intro_weg(page):
+    return page.evaluate("() => document.getElementById('intro').classList.contains('hidden')")
+
+
+def gesperrt(p):
+    """Browser ohne Autoplay-Erlaubnis: vor dem ersten Tippen bleibt es still,
+    das erste Tippen irgendwo aufs Startbild startet die Musik."""
+    print("[Startbild ohne Autoplay]")
+    browser = p.chromium.launch(args=["--autoplay-policy=user-gesture-required"])
+    page = browser.new_page(viewport={"width": 1280, "height": 720})
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("console", lambda m: errors.append(m.text) if m.type == "error"
+            and "Failed to load resource" not in m.text else None)
+    page.add_init_script("localStorage.setItem('wipfelkratzer-v1', " + json.dumps(json.dumps(SEED)) + ");")
+    page.goto(URL, wait_until="networkidle")
+    page.wait_for_function("() => !!window.wipfelkratzer")
+    check(musik(page)["akt"] is None, "vor dem ersten Tippen läuft nichts")
+    page.click("#intro h1")
+    ok, st = laeuft(page, TAG1)
+    check(ok, f"Tippen aufs Startbild startet {TAG1} ({st})")
+    check(not intro_weg(page), "Startbild bleibt dabei offen")
+    check(not errors, f"keine Seitenfehler ({errors})")
+    browser.close()
+
+
 def run(shot):
     srv = subprocess.Popen([sys.executable, "-m", "http.server", str(PORT)],
                            cwd=str(ROOT), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -93,11 +119,13 @@ def run(shot):
             page.wait_for_function("() => !!window.wipfelkratzer")
 
             print("[Start]")
-            check(not requests, f"vor dem ersten Klick keine Musik geladen ({requests})")
-            check(musik(page)["akt"] is None, "vor dem ersten Klick läuft nichts")
+            # Der Browser erlaubt Autoplay: die Musik läuft schon auf dem Startbild.
+            check(not intro_weg(page), "Startbild ist offen")
+            ok, st = laeuft(page, TAG1)
+            check(ok, f"{TAG1} spielt schon auf dem Startbild, ohne Klick ({st})")
             page.click("#btn-start")
             page.wait_for_timeout(1500)
-            check(musik(page)["akt"] == TAG1, f"nach dem Klick: {TAG1}")
+            check(musik(page)["akt"] == TAG1, f"nach dem Klick läuft weiter {TAG1}")
             ok, st = laeuft(page, TAG1)
             check(ok, f"{TAG1} spielt ({st})")
             names = {u.rsplit("/", 1)[-1] for u in requests}
@@ -164,6 +192,7 @@ def run(shot):
                 print(f"  Screenshot: {shot}")
             check(not errors, f"keine Seitenfehler ({errors})")
             browser.close()
+            gesperrt(p)
     finally:
         srv.terminate()
         srv.wait(5)
